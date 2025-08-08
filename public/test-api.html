@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Test API Images</title>
+    <meta charset="UTF-8">
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .result { background: #f5f5f5; padding: 10px; margin: 10px 0; border-radius: 3px; }
+        button { background: #007cba; color: white; padding: 10px 15px; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #005a87; }
+        input[type="file"] { margin: 10px 0; }
+        .image-preview { max-width: 200px; margin: 10px 0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Test API Images - OrientaSuccess</h1>
+        
+        <!-- Test 1: Lister les images -->
+        <div class="test-section">
+            <h3>Test 1: Lister toutes les images</h3>
+            <button onclick="listImages()">GET /api/v1/images</button>
+            <div id="listResult" class="result"></div>
+        </div>
+
+        <!-- Test 2: Upload d'image -->
+        <div class="test-section">
+            <h3>Test 2: Upload d'une image</h3>
+            <input type="file" id="imageFile" accept="image/*">
+            <input type="text" id="altText" placeholder="Texte alternatif (optionnel)">
+            <br>
+            <button onclick="uploadImage()">POST /api/v1/images</button>
+            <div id="uploadResult" class="result"></div>
+        </div>
+
+        <!-- Test 3: Voir une image -->
+        <div class="test-section">
+            <h3>Test 3: Voir une image spécifique</h3>
+            <input type="number" id="imageId" placeholder="ID de l'image">
+            <button onclick="showImage()">GET /api/v1/images/{id}</button>
+            <div id="showResult" class="result"></div>
+        </div>
+
+        <!-- Test 4: Mettre à jour -->
+        <div class="test-section">
+            <h3>Test 4: Mettre à jour le texte alternatif</h3>
+            <input type="number" id="updateId" placeholder="ID de l'image">
+            <input type="text" id="newAltText" placeholder="Nouveau texte alternatif">
+            <button onclick="updateImage()">PUT /api/v1/images/{id}</button>
+            <div id="updateResult" class="result"></div>
+        </div>
+
+        <!-- Test 5: Supprimer -->
+        <div class="test-section">
+            <h3>Test 5: Supprimer une image</h3>
+            <input type="number" id="deleteId" placeholder="ID de l'image">
+            <button onclick="deleteImage()" style="background: #dc3545;">DELETE /api/v1/images/{id}</button>
+            <div id="deleteResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8000/api/v1';
+
+        function displayResult(elementId, data) {
+            document.getElementById(elementId).innerHTML = '<pre>' + JSON.stringify(data, null, 2) + '</pre>';
+        }
+
+        function displayError(elementId, error) {
+            document.getElementById(elementId).innerHTML = '<div style="color: red;">Erreur: ' + error + '</div>';
+        }
+
+        // Test 1: Lister les images
+        async function listImages() {
+            try {
+                const response = await fetch(`${API_BASE}/images`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                const data = await response.json();
+                displayResult('listResult', data);
+            } catch (error) {
+                displayError('listResult', error.message);
+            }
+        }
+
+        // Test 2: Upload d'image
+        async function uploadImage() {
+            const fileInput = document.getElementById('imageFile');
+            const altText = document.getElementById('altText').value;
+            
+            if (!fileInput.files[0]) {
+                alert('Veuillez sélectionner une image');
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('image', fileInput.files[0]);
+            if (altText) {
+                formData.append('alt_text', altText);
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/images`, {
+                    method: 'POST',
+                    body: formData
+                });
+                const data = await response.json();
+                displayResult('uploadResult', data);
+            } catch (error) {
+                displayError('uploadResult', error.message);
+            }
+        }
+
+        // Test 3: Voir une image
+        async function showImage() {
+            const id = document.getElementById('imageId').value;
+            if (!id) {
+                alert('Veuillez entrer un ID');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/images/${id}`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                const data = await response.json();
+                displayResult('showResult', data);
+                
+                // Afficher l'image si elle existe
+                if (data.success && data.data.url) {
+                    const img = document.createElement('img');
+                    img.src = data.data.url;
+                    img.className = 'image-preview';
+                    img.style.display = 'block';
+                    document.getElementById('showResult').appendChild(img);
+                }
+            } catch (error) {
+                displayError('showResult', error.message);
+            }
+        }
+
+        // Test 4: Mettre à jour
+        async function updateImage() {
+            const id = document.getElementById('updateId').value;
+            const altText = document.getElementById('newAltText').value;
+            
+            if (!id) {
+                alert('Veuillez entrer un ID');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/images/${id}`, {
+                    method: 'PUT',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Accept': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        alt_text: altText
+                    })
+                });
+                const data = await response.json();
+                displayResult('updateResult', data);
+            } catch (error) {
+                displayError('updateResult', error.message);
+            }
+        }
+
+        // Test 5: Supprimer
+        async function deleteImage() {
+            const id = document.getElementById('deleteId').value;
+            if (!id) {
+                alert('Veuillez entrer un ID');
+                return;
+            }
+
+            if (!confirm('Êtes-vous sûr de vouloir supprimer cette image ?')) {
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/images/${id}`, {
+                    method: 'DELETE',
+                    headers: {
+                        'Accept': 'application/json'
+                    }
+                });
+                const data = await response.json();
+                displayResult('deleteResult', data);
+            } catch (error) {
+                displayError('deleteResult', error.message);
+            }
+        }
+
+        // Charger les images au démarrage
+        window.onload = function() {
+            listImages();
+        };
+    </script>
+</body>
+</html>
