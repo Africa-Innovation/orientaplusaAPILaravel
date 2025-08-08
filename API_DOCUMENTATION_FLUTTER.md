@@ -1,5 +1,216 @@
 # 📚 Documentation API Laravel - Images Management
 
+## 🚨 **SOLUTION CORS - Flutter Web**
+
+### ⚠️ **Problème Identifié**
+Les images de l'API Laravel ne s'affichent pas dans **Flutter Web** à cause des restrictions **CORS** (Cross-Origin Resource Sharing). Flutter Web fonctionne dans un navigateur et est soumis aux politiques de sécurité CORS.
+
+### ✅ **Solution Mise en Place**
+
+#### 🔧 **Configuration CORS Complète**
+1. **Middleware CORS** installé et configuré
+2. **Headers CORS** ajoutés à toutes les réponses API
+3. **Route spécifique** pour les images avec CORS
+4. **Headers spécialisés** pour les fichiers statiques
+
+#### 📋 **Headers CORS Configurés**
+```http
+Access-Control-Allow-Origin: *
+Access-Control-Allow-Methods: GET, POST, PUT, DELETE, OPTIONS
+Access-Control-Allow-Headers: Origin, Content-Type, Accept, Authorization, X-Requested-With
+Cross-Origin-Resource-Policy: cross-origin
+Cache-Control: public, max-age=3600
+```
+
+### 🔄 **URLs Mises à Jour pour Flutter Web**
+
+#### 🖼️ **Accès aux Images**
+**Avant (ne marche pas sur Flutter Web)** :
+```
+http://127.0.0.1:8000/storage/images/image.jpg
+```
+
+**Après (compatible Flutter Web)** :
+```
+http://127.0.0.1:8000/storage/images/image.jpg
+```
+
+Les URLs restent identiques, mais maintenant elles incluent les headers CORS nécessaires.
+
+### 📱 **Code Flutter Mis à Jour**
+
+#### 🛠️ **Service API - Gestion CORS**
+```dart
+class ImageApiService {
+  static const String baseUrl = 'http://127.0.0.1:8000/api/v1';
+  
+  static Map<String, String> get headers => {
+    'Accept': 'application/json',
+    'Content-Type': 'application/json',
+    // Headers CORS automatiquement gérés côté serveur
+  };
+
+  // Méthode spéciale pour Flutter Web - préchargement CORS
+  static Future<bool> checkCorsSupport() async {
+    try {
+      final response = await http.options(
+        Uri.parse('$baseUrl/images'),
+        headers: {'Origin': 'http://localhost'},
+      );
+      return response.statusCode == 200;
+    } catch (e) {
+      return false;
+    }
+  }
+
+  // Upload avec support CORS amélioré
+  static Future<Map<String, dynamic>> uploadImage(File imageFile, {String? altText}) async {
+    var request = http.MultipartRequest('POST', Uri.parse('$baseUrl/images'));
+    
+    // Headers CORS automatiques
+    request.headers.addAll({
+      'Accept': 'application/json',
+      'Origin': 'http://localhost', // Pour Flutter Web
+    });
+    
+    request.files.add(await http.MultipartFile.fromPath('image', imageFile.path));
+    if (altText != null) request.fields['alt_text'] = altText;
+    
+    var response = await request.send();
+    var responseBody = await response.stream.bytesToString();
+    
+    if (response.statusCode == 201) {
+      return json.decode(responseBody);
+    }
+    throw Exception('Erreur: ${response.statusCode}');
+  }
+}
+```
+
+#### 🖼️ **Widget Image - Compatible Web**
+```dart
+class CorsAwareImage extends StatelessWidget {
+  final String imageUrl;
+  final double? width;
+  final double? height;
+  final BoxFit? fit;
+
+  const CorsAwareImage({
+    Key? key,
+    required this.imageUrl,
+    this.width,
+    this.height,
+    this.fit,
+  }) : super(key: key);
+
+  @override
+  Widget build(BuildContext context) {
+    return Image.network(
+      imageUrl,
+      width: width,
+      height: height,
+      fit: fit,
+      headers: {
+        // Headers pour compatibilité CORS
+        'Accept': 'image/*',
+      },
+      loadingBuilder: (context, child, loadingProgress) {
+        if (loadingProgress == null) return child;
+        return Container(
+          width: width ?? 100,
+          height: height ?? 100,
+          color: Colors.grey.shade200,
+          child: Center(
+            child: CircularProgressIndicator(
+              value: loadingProgress.expectedTotalBytes != null
+                  ? loadingProgress.cumulativeBytesLoaded /
+                      loadingProgress.expectedTotalBytes!
+                  : null,
+            ),
+          ),
+        );
+      },
+      errorBuilder: (context, error, stackTrace) {
+        // Fallback en cas d'erreur CORS
+        return Container(
+          width: width ?? 100,
+          height: height ?? 100,
+          color: Colors.grey.shade300,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error, color: Colors.red),
+              Text('Erreur CORS', style: TextStyle(fontSize: 10)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+```
+
+### 🧪 **Test CORS**
+
+#### 🔧 **Vérification dans le Navigateur**
+1. **Ouvrir les DevTools** (F12)
+2. **Onglet Network**
+3. **Tester une image** : `http://127.0.0.1:8000/storage/images/nom_image.jpg`
+4. **Vérifier les Headers** :
+   ```
+   Access-Control-Allow-Origin: *
+   Cross-Origin-Resource-Policy: cross-origin
+   ```
+
+#### 📋 **Commandes de Test**
+```bash
+# Test CORS avec curl
+curl -H "Origin: http://localhost:3000" \
+     -H "Access-Control-Request-Method: GET" \
+     -H "Access-Control-Request-Headers: Content-Type" \
+     -X OPTIONS \
+     http://127.0.0.1:8000/api/v1/images
+
+# Test image avec CORS
+curl -H "Origin: http://localhost:3000" \
+     http://127.0.0.1:8000/storage/images/votre_image.jpg
+```
+
+### 🎯 **Instructions pour l'Équipe Flutter**
+
+#### ✅ **Étapes de Test**
+1. **Redémarrer le serveur Laravel** :
+   ```bash
+   php artisan serve
+   ```
+
+2. **Tester dans Flutter Web** :
+   ```bash
+   flutter run -d chrome
+   ```
+
+3. **Vérifier l'affichage des images** dans l'application web
+
+#### 🔄 **URLs selon l'Environnement**
+
+**Flutter Web (localhost)** :
+```dart
+static const String baseUrl = 'http://127.0.0.1:8000/api/v1';
+```
+
+**Flutter Web (avec IP réseau)** :
+```dart
+static const String baseUrl = 'http://192.168.1.XXX:8000/api/v1';
+```
+
+### 🚀 **Résultat Attendu**
+- ✅ **Images visibles** dans Flutter Web
+- ✅ **API fonctionnelle** avec toutes les plateformes
+- ✅ **Headers CORS** présents dans toutes les réponses
+- ✅ **Aucune erreur CORS** dans la console navigateur
+
+---
+
 ## 🌐 **Informations Générales de l'API**
 
 ### 🔗 **Configuration Serveur**

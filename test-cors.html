@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Test CORS - API Laravel Images</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .container {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .test-section {
+            margin: 20px 0;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .success { background-color: #d4edda; border-color: #c3e6cb; }
+        .error { background-color: #f8d7da; border-color: #f5c6cb; }
+        .info { background-color: #d1ecf1; border-color: #bee5eb; }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 5px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background-color: #0056b3; }
+        .log {
+            background-color: #f8f9fa;
+            border: 1px solid #e9ecef;
+            border-radius: 5px;
+            padding: 10px;
+            font-family: monospace;
+            white-space: pre-wrap;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        .image-test {
+            margin: 10px 0;
+            text-align: center;
+        }
+        .image-test img {
+            max-width: 200px;
+            max-height: 200px;
+            border: 2px solid #ddd;
+            border-radius: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧪 Test CORS - API Laravel Images</h1>
+        
+        <div class="test-section info">
+            <h3>📋 Configuration de Test</h3>
+            <p><strong>URL API:</strong> <span id="api-url">http://127.0.0.1:8000/api/v1</span></p>
+            <p><strong>URL Images:</strong> <span id="images-url">http://127.0.0.1:8000/storage/images</span></p>
+            <button onclick="changeApiUrl()">🔧 Changer URL</button>
+        </div>
+
+        <div class="test-section">
+            <h3>🔗 Test 1: Connexion API</h3>
+            <button onclick="testApiConnection()">🚀 Tester Connexion API</button>
+            <div id="api-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📤 Test 2: Upload Image</h3>
+            <input type="file" id="image-upload" accept="image/*">
+            <button onclick="testImageUpload()">📤 Upload Image</button>
+            <div id="upload-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>🖼️ Test 3: Affichage Images</h3>
+            <button onclick="testImageDisplay()">🖼️ Charger Images</button>
+            <div id="images-container"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>🔍 Test 4: CORS Headers</h3>
+            <button onclick="testCorsHeaders()">🔍 Vérifier CORS</button>
+            <div id="cors-result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>📝 Logs</h3>
+            <button onclick="clearLogs()">🗑️ Effacer Logs</button>
+            <div id="logs" class="log"></div>
+        </div>
+    </div>
+
+    <script>
+        let API_URL = 'http://127.0.0.1:8000/api/v1';
+        let IMAGES_URL = 'http://127.0.0.1:8000/storage/images';
+
+        function log(message) {
+            const logs = document.getElementById('logs');
+            const timestamp = new Date().toLocaleTimeString();
+            logs.textContent += `[${timestamp}] ${message}\n`;
+            logs.scrollTop = logs.scrollHeight;
+        }
+
+        function clearLogs() {
+            document.getElementById('logs').textContent = '';
+        }
+
+        function changeApiUrl() {
+            const newUrl = prompt('Nouvelle URL API:', API_URL);
+            if (newUrl) {
+                API_URL = newUrl;
+                IMAGES_URL = newUrl.replace('/api/v1', '/storage/images');
+                document.getElementById('api-url').textContent = API_URL;
+                document.getElementById('images-url').textContent = IMAGES_URL;
+                log(`URL changée: ${API_URL}`);
+            }
+        }
+
+        async function testApiConnection() {
+            const resultDiv = document.getElementById('api-result');
+            resultDiv.innerHTML = '<p>🔄 Test en cours...</p>';
+            
+            try {
+                log('Test connexion API...');
+                const response = await fetch(`${API_URL}/images`, {
+                    method: 'GET',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Origin': window.location.origin
+                    }
+                });
+
+                log(`Réponse: ${response.status} ${response.statusText}`);
+                
+                // Vérifier les headers CORS
+                const corsOrigin = response.headers.get('Access-Control-Allow-Origin');
+                const corsMethods = response.headers.get('Access-Control-Allow-Methods');
+                
+                log(`CORS Origin: ${corsOrigin}`);
+                log(`CORS Methods: ${corsMethods}`);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <h4>✅ Connexion API Réussie</h4>
+                            <p><strong>Status:</strong> ${response.status}</p>
+                            <p><strong>Images trouvées:</strong> ${data.data ? data.data.length : 0}</p>
+                            <p><strong>CORS Origin:</strong> ${corsOrigin || 'Non défini'}</p>
+                        </div>
+                    `;
+                    log(`API OK: ${data.data ? data.data.length : 0} images`);
+                } else {
+                    throw new Error(`Erreur ${response.status}: ${response.statusText}`);
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Erreur Connexion API</h4>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+                log(`Erreur API: ${error.message}`);
+            }
+        }
+
+        async function testImageUpload() {
+            const fileInput = document.getElementById('image-upload');
+            const resultDiv = document.getElementById('upload-result');
+            
+            if (!fileInput.files[0]) {
+                resultDiv.innerHTML = '<div class="error"><p>❌ Veuillez sélectionner une image</p></div>';
+                return;
+            }
+
+            const file = fileInput.files[0];
+            resultDiv.innerHTML = '<p>🔄 Upload en cours...</p>';
+            
+            try {
+                log(`Upload image: ${file.name} (${file.size} bytes)`);
+                
+                const formData = new FormData();
+                formData.append('image', file);
+                formData.append('alt_text', 'Test image depuis navigateur');
+
+                const response = await fetch(`${API_URL}/images`, {
+                    method: 'POST',
+                    headers: {
+                        'Accept': 'application/json',
+                        'Origin': window.location.origin
+                    },
+                    body: formData
+                });
+
+                log(`Upload réponse: ${response.status} ${response.statusText}`);
+
+                if (response.ok) {
+                    const data = await response.json();
+                    resultDiv.innerHTML = `
+                        <div class="success">
+                            <h4>✅ Upload Réussi</h4>
+                            <p><strong>ID:</strong> ${data.data.id}</p>
+                            <p><strong>Fichier:</strong> ${data.data.filename}</p>
+                            <p><strong>URL:</strong> <a href="${data.data.url}" target="_blank">${data.data.url}</a></p>
+                            <div class="image-test">
+                                <img src="${data.data.url}" alt="Image uploadée" onload="log('Image chargée avec succès')" onerror="log('Erreur chargement image')">
+                            </div>
+                        </div>
+                    `;
+                    log(`Upload OK: ID ${data.data.id}`);
+                } else {
+                    const errorData = await response.json();
+                    throw new Error(`${response.status}: ${errorData.message || response.statusText}`);
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Erreur Upload</h4>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+                log(`Erreur upload: ${error.message}`);
+            }
+        }
+
+        async function testImageDisplay() {
+            const container = document.getElementById('images-container');
+            container.innerHTML = '<p>🔄 Chargement des images...</p>';
+            
+            try {
+                log('Chargement des images...');
+                const response = await fetch(`${API_URL}/images`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'Origin': window.location.origin
+                    }
+                });
+
+                if (response.ok) {
+                    const data = await response.json();
+                    const images = data.data || [];
+                    
+                    if (images.length === 0) {
+                        container.innerHTML = '<div class="info"><p>ℹ️ Aucune image trouvée</p></div>';
+                        return;
+                    }
+
+                    container.innerHTML = `
+                        <div class="success">
+                            <h4>🖼️ Images trouvées: ${images.length}</h4>
+                            <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; margin-top: 10px;">
+                                ${images.map(img => `
+                                    <div class="image-test">
+                                        <p><strong>${img.original_name}</strong></p>
+                                        <img src="${img.url}" alt="${img.alt_text || img.original_name}" 
+                                             onload="log('Image ${img.id} chargée')" 
+                                             onerror="log('Erreur image ${img.id}')">
+                                        <p><small>${img.formatted_size} - ${img.width}x${img.height}</small></p>
+                                    </div>
+                                `).join('')}
+                            </div>
+                        </div>
+                    `;
+                    log(`Images affichées: ${images.length}`);
+                } else {
+                    throw new Error(`Erreur ${response.status}: ${response.statusText}`);
+                }
+            } catch (error) {
+                container.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Erreur Chargement Images</h4>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+                log(`Erreur images: ${error.message}`);
+            }
+        }
+
+        async function testCorsHeaders() {
+            const resultDiv = document.getElementById('cors-result');
+            resultDiv.innerHTML = '<p>🔄 Test CORS en cours...</p>';
+            
+            try {
+                log('Test headers CORS...');
+                
+                // Test OPTIONS (preflight)
+                const optionsResponse = await fetch(`${API_URL}/images`, {
+                    method: 'OPTIONS',
+                    headers: {
+                        'Origin': window.location.origin,
+                        'Access-Control-Request-Method': 'GET',
+                        'Access-Control-Request-Headers': 'Content-Type'
+                    }
+                });
+
+                log(`OPTIONS réponse: ${optionsResponse.status}`);
+
+                // Test GET normal
+                const getResponse = await fetch(`${API_URL}/images`, {
+                    headers: {
+                        'Accept': 'application/json',
+                        'Origin': window.location.origin
+                    }
+                });
+
+                const corsHeaders = {
+                    'Access-Control-Allow-Origin': getResponse.headers.get('Access-Control-Allow-Origin'),
+                    'Access-Control-Allow-Methods': getResponse.headers.get('Access-Control-Allow-Methods'),
+                    'Access-Control-Allow-Headers': getResponse.headers.get('Access-Control-Allow-Headers'),
+                    'Cross-Origin-Resource-Policy': getResponse.headers.get('Cross-Origin-Resource-Policy')
+                };
+
+                resultDiv.innerHTML = `
+                    <div class="success">
+                        <h4>🔍 Headers CORS</h4>
+                        <p><strong>OPTIONS Status:</strong> ${optionsResponse.status}</p>
+                        <p><strong>GET Status:</strong> ${getResponse.status}</p>
+                        <h5>Headers détectés:</h5>
+                        <ul>
+                            ${Object.entries(corsHeaders).map(([key, value]) => 
+                                `<li><strong>${key}:</strong> ${value || 'Non défini'}</li>`
+                            ).join('')}
+                        </ul>
+                    </div>
+                `;
+                
+                log(`CORS headers: ${JSON.stringify(corsHeaders, null, 2)}`);
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error">
+                        <h4>❌ Erreur Test CORS</h4>
+                        <p>${error.message}</p>
+                    </div>
+                `;
+                log(`Erreur CORS: ${error.message}`);
+            }
+        }
+
+        // Auto-test au chargement
+        window.onload = function() {
+            log('Page de test CORS chargée');
+            log(`URL API: ${API_URL}`);
+            log(`URL Images: ${IMAGES_URL}`);
+        };
+    </script>
+</body>
+</html>

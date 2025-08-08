@@ -12,7 +12,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        // Ajouter le middleware CORS pour toutes les routes API
+        $middleware->api(prepend: [
+            \App\Http\Middleware\CorsMiddleware::class,
+        ]);
+        
+        // Ajouter CORS pour les fichiers statiques (images)
+        $middleware->web(prepend: [
+            \App\Http\Middleware\CorsMiddleware::class,
+            \App\Http\Middleware\StaticFileCorsMiddleware::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //
